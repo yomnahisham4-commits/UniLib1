@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniLib - University Library</title>
+<meta name="description" content="UniLib: search, borrow, and return university library books.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Literata:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16263d;--paper:#f6f8fb;--card:#fff;--line:#d5dce6;--brass:#c98a00;--brass-bg:#fdf1d3;--ok:#1d7a4e;--muted:#5b687a;--head:"Bricolage Grotesque",system-ui,sans-serif;--body:"Literata",Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--body)}
+a,button,input,select{font:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{background:var(--ink);color:#fff}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:16px 0}
+.logo{font:700 24px var(--head);letter-spacing:-.3px}
+.logo span{color:#f0b429}
+.loans-btn{background:transparent;color:#fff;border:1px solid #ffffff66;border-radius:8px;padding:8px 14px;cursor:pointer;font-family:var(--head);font-weight:500}
+.loans-btn:hover{background:#ffffff1a}
+.hero{padding:36px 0 44px}
+h1{font:700 clamp(32px,6vw,52px)/1.05 var(--head);margin:0 0 12px;letter-spacing:-1px;max-width:14ch}
+.hero p{margin:0 0 24px;color:#c9d3e2;max-width:46ch}
+.search{display:flex;gap:8px;flex-wrap:wrap}
+.search input,.search select{padding:13px 14px;border-radius:8px;border:2px solid transparent;background:#fff;color:var(--ink)}
+.search input{flex:1 1 240px}
+.search input:focus,.search select:focus,button:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+main{padding:28px 0 48px}
+.count{color:var(--muted);margin:0 0 16px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.book{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:16px;display:flex;flex-direction:column;position:relative;background-image:repeating-linear-gradient(transparent 0 27px,#e8edf4 27px 28px);background-position:0 54px}
+.book .call{font:500 13px var(--head);color:var(--brass);background:var(--brass-bg);padding:2px 8px;border-radius:4px;align-self:flex-start;margin-bottom:10px}
+.book h3{font:700 19px/1.25 var(--head);margin:0 0 4px}
+.book .by{margin:0 0 10px;color:var(--muted);font-size:15px}
+.book .cat{font-size:14px;margin:0 0 14px}
+.foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px dashed var(--line);background:var(--card)}
+.avail{font-size:14px;color:var(--ok)}
+.avail.none{color:#a33}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:8px 16px;cursor:pointer;font-family:var(--head);font-weight:500}
+.btn:hover{background:#24395a}
+.btn.ret{background:var(--brass-bg);color:#6b4700}
+.btn:disabled{background:#c5cdd9;color:#fff;cursor:not-allowed}
+.empty{text-align:center;padding:48px 0;color:var(--muted)}
+aside{position:fixed;inset:0 0 0 auto;width:min(380px,100%);background:#fff;border-left:1px solid var(--line);transform:translateX(100%);transition:transform .25s;padding:20px;overflow:auto;z-index:5}
+aside.open{transform:none}
+aside h2{font:700 22px var(--head);margin:0 0 4px}
+.close{float:right;background:none;border:0;font-size:26px;cursor:pointer;color:var(--ink)}
+.loan{border-bottom:1px solid var(--line);padding:12px 0}
+.loan b{font-family:var(--head)}
+.loan small{display:block;color:var(--muted)}
+.late{color:#a33}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+footer{border-top:1px solid var(--line);padding:20px 0;color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:reduce){aside,.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <div class="logo">Uni<span>Lib</span></div>
+      <button class="loans-btn" id="openLoans" aria-controls="panel">My loans (<span id="loanCount">0</span>)</button>
+    </div>
+    <div class="hero">
+      <h1>Find your next book</h1>
+      <p>Search the university collection, borrow in one tap, and keep track of what's due.</p>
+      <div class="search">
+        <input id="q" type="search" placeholder="Title or author" aria-label="Search books">
+        <select id="cat" aria-label="Category"></select>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="count" id="count" aria-live="polite"></p>
+  <div class="grid" id="grid"></div>
+</main>
+
+<aside id="panel" aria-label="My loans">
+  <button class="close" id="closeLoans" aria-label="Close">&times;</button>
+  <h2>My loans</h2>
+  <p style="color:var(--muted);margin:0 0 8px">Books are due 14 days after you borrow them.</p>
+  <div id="loans"></div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<footer>
+  <div class="wrap">UniLib is a university library project. Loans are saved in this browser only.</div>
+</footer>
+
+<script>
+var BOOKS=[
+{id:1,t:"Operating System Concepts",a:"Silberschatz, Galvin, Gagne",c:"Computer science",n:"005.43 SIL",s:3},
+{id:2,t:"Database System Concepts",a:"Silberschatz, Korth, Sudarshan",c:"Computer science",n:"005.74 SIL",s:2},
+{id:3,t:"Introduction to Algorithms",a:"Cormen, Leiserson, Rivest, Stein",c:"Computer science",n:"005.1 COR",s:2},
+{id:4,t:"Computer Networks",a:"Andrew S. Tanenbaum",c:"Computer science",n:"004.6 TAN",s:1},
+{id:5,t:"Software Engineering",a:"Ian Sommerville",c:"Software engineering",n:"005.1 SOM",s:4},
+{id:6,t:"Clean Code",a:"Robert C. Martin",c:"Software engineering",n:"005.13 MAR",s:2},
+{id:7,t:"Design Patterns",a:"Gamma, Helm, Johnson, Vlissides",c:"Software engineering",n:"005.12 GAM",s:1},
+{id:8,t:"Artificial Intelligence: A Modern Approach",a:"Russell, Norvig",c:"Computer science",n:"006.3 RUS",s:2},
+{id:9,t:"Discrete Mathematics and Its Applications",a:"Kenneth H. Rosen",c:"Mathematics",n:"511.1 ROS",s:3},
+{id:10,t:"Calculus",a:"James Stewart",c:"Mathematics",n:"515 STE",s:5},
+{id:11,t:"Physics for Scientists and Engineers",a:"Serway, Jewett",c:"Science",n:"530 SER",s:2},
+{id:12,t:"Principles of Economics",a:"N. Gregory Mankiw",c:"Business",n:"330 MAN",s:3}
+];
+var LOAN_DAYS=14,KEY="unilib_loans";
+var loans=load();
+var $=function(i){return document.getElementById(i)};
+
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(loans))}catch(e){}}
+function left(b){return b.s-(loans[b.id]?1:0)}
+function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
+
+function fillCats(){
+  var cats=["All categories"].concat(BOOKS.map(function(b){return b.c}).filter(function(c,i,a){return a.indexOf(c)===i}));
+  $("cat").innerHTML=cats.map(function(c){return "<option>"+esc(c)+"</option>"}).join("");
+}
+
+function render(){
+  var q=$("q").value.trim().toLowerCase(),c=$("cat").value;
+  var list=BOOKS.filter(function(b){
+    return (c==="All categories"||b.c===c)&&(b.t+" "+b.a).toLowerCase().indexOf(q)>-1;
+  });
+  $("count").textContent=list.length+(list.length===1?" book":" books");
+  if(!list.length){$("grid").innerHTML='<p class="empty">No books match your search. Try a different title or category.</p>';return}
+  $("grid").innerHTML=list.map(function(b){
+    var mine=!!loans[b.id],n=left(b);
+    var av=n>0?'<span class="avail">'+n+(n===1?" copy":" copies")+" available</span>":'<span class="avail none">All copies out</span>';
+    var btn=mine?'<button class="btn ret" data-act="return" data-id="'+b.id+'">Return</button>'
+      :'<button class="btn" data-act="borrow" data-id="'+b.id+'"'+(n<1?" disabled":"")+'>Borrow</button>';
+    return '<article class="book"><span class="call">'+esc(b.n)+'</span><h3>'+esc(b.t)+'</h3><p class="by">'+esc(b.a)+'</p><p class="cat">'+esc(b.c)+'</p><div class="foot">'+av+btn+'</div></article>';
+  }).join("");
+  renderLoans();
+}
+
+function renderLoans(){
+  var ids=Object.keys(loans);
+  $("loanCount").textContent=ids.length;
+  if(!ids.length){$("loans").innerHTML='<p class="empty">No loans yet. Borrow a book to see it here.</p>';return}
+  $("loans").innerHTML=ids.map(function(id){
+    var b=BOOKS.filter(function(x){return x.id==id})[0],due=new Date(loans[id]);
+    var days=Math.ceil((due-new Date())/864e5);
+    var msg=days<0?'<span class="late">Overdue by '+(-days)+(days===-1?" day":" days")+"</span>":"Due "+due.toLocaleDateString()+" ("+days+(days===1?" day":" days")+" left)";
+    return '<div class="loan"><b>'+esc(b.t)+'</b><small>'+esc(b.a)+'</small><small>'+msg+'</small></div>';
+  }).join("");
+}
+
+function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove("show")},2200)}
+
+$("grid").addEventListener("click",function(e){
+  var el=e.target.closest("button[data-act]");if(!el)return;
+  var id=el.dataset.id,b=BOOKS.filter(function(x){return x.id==id})[0];
+  if(el.dataset.act==="borrow"){
+    if(left(b)<1)return;
+    loans[id]=Date.now()+LOAN_DAYS*864e5;save();toast("Borrowed: "+b.t);
+  }else{
+    delete loans[id];save();toast("Returned: "+b.t);
+  }
+  render();
+});
+$("q").addEventListener("input",render);
+$("cat").addEventListener("change",render);
+$("openLoans").addEventListener("click",function(){$("panel").classList.add("open")});
+$("closeLoans").addEventListener("click",function(){$("panel").classList.remove("open")});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")$("panel").classList.remove("open")});
+
+fillCats();render();
+</script>
+</body>
+</html>
